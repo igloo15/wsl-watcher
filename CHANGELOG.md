@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+### Added
+
+- `wslWatcher.notifyTools` (off by default): lets dev servers and test watchers running in WSL see file changes.
+
 ## 0.2.0
 
 ### Added

@@ -57,6 +57,9 @@ footer{margin-top:56px;color:var(--muted);font-size:.9rem}
 </table>
 </div>
 
+<h2>Dev servers and test watchers</h2>
+<p>Turn on <code>wslWatcher.notifyTools</code> so that programs such as Vite, webpack and nodemon running in WSL see file changes too. It is off by default. Restart tools that are already running after turning it on. Some changes can still be missed, for example by <code>tsc --watch</code>.</p>
+
 <h2>Settings</h2>
 <div class="scroll">
 <table>
@@ -66,6 +69,7 @@ footer{margin-top:56px;color:var(--muted);font-size:.9rem}
   <tr><td><code>wslWatcher.exclude</code></td><td><code>node_modules</code> contents</td><td>Extra patterns to ignore, on top of <code>files.watcherExclude</code>.</td></tr>
   <tr><td><code>wslWatcher.pollingInterval</code></td><td><code>2000</code></td><td>Minimum milliseconds between polling scans.</td></tr>
   <tr><td><code>wslWatcher.refreshUnfocusedEditors</code></td><td><code>true</code></td><td>Update files in a split without focus.</td></tr>
+  <tr><td><code>wslWatcher.notifyTools</code></td><td><code>false</code></td><td>Let dev servers and test watchers in WSL see changes.</td></tr>
   <tr><td><code>wslWatcher.refreshPreviews</code></td><td><code>true</code></td><td>Update Markdown previews.</td></tr>
 </table>
 </div>
@@ -76,7 +80,7 @@ footer{margin-top:56px;color:var(--muted);font-size:.9rem}
   <li>A file in a split without focus updates by showing a blank tab over it for an instant.</li>
   <li>A Markdown preview flashes its source briefly when it updates.</li>
   <li>Files with unsaved changes are never reloaded.</li>
-  <li>Language servers, dev servers and test watchers that rely on Linux file events are not fixed.</li>
+  <li>Dev servers and test watchers need the <code>wslWatcher.notifyTools</code> setting.</li>
 </ul>
 
 <footer>MIT licensed.</footer>

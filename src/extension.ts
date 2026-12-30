@@ -7,6 +7,7 @@ import { FolderWatcher, Mode } from './folderWatcher';
 import { isWindowsDrive, parseMounts } from './mounts';
 import { SourceControlRefresher } from './scm';
 import { FolderStatus, StatusView } from './statusView';
+import { ToolBridge } from './toolBridge';
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   const output = vscode.window.createOutputChannel('WSL Watcher');
@@ -16,6 +17,24 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const view = new StatusView();
   let running: { folder: FolderWatcher; batcher: Batcher }[] = [];
   let generation = 0;
+  // Kept across restarts: releasing a folder, even briefly, permanently deafens
+  // the watches that running tools have on it.
+  const bridges = new Map<string, { bridge: ToolBridge; key: string }>();
+
+  const syncBridge = (root: string, filter: PathFilter, key: string, enabled: boolean) => {
+    const old = bridges.get(root);
+    if (enabled && old?.key === key) {
+      return;
+    }
+    if (!enabled) {
+      old?.bridge.dispose();
+      bridges.delete(root);
+      return;
+    }
+    const bridge = new ToolBridge(root, filter, log);
+    bridges.set(root, { bridge, key });
+    void bridge.ready().then(() => old?.bridge.dispose());
+  };
 
   const stop = () => {
     for (const { folder, batcher } of running) {
@@ -31,7 +50,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       ...vscode.workspace.getConfiguration('files', folder.uri).get<Record<string, boolean>>('watcherExclude'),
       ...config.get<Record<string, boolean>>('exclude'),
     };
-    const filter = new PathFilter(realRoot, Object.keys(excludes).filter((pattern) => excludes[pattern]));
+    const patterns = Object.keys(excludes).filter((pattern) => excludes[pattern]);
+    const filter = new PathFilter(realRoot, patterns);
+    syncBridge(realRoot, filter, JSON.stringify(patterns), config.get('notifyTools', false));
     const prefix = `${folder.uri.fsPath.replace(/\/$/, '')}/`;
 
     /** Open documents inside this folder, keyed by path relative to it. */
@@ -49,6 +70,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       if (overflow) {
         open.forEach((document) => documents.check(document));
       }
+      const bridge = bridges.get(realRoot)?.bridge;
+      if (overflow) {
+        bridge?.rescan();
+      }
+      bridge?.update(changes.map((change) => change.path).filter((path) => filter.classify(path) === 'workspace'));
       for (const { kind, path } of changes) {
         const type = filter.classify(path);
         if (type === 'git') {
@@ -120,6 +146,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     if (current !== generation) {
       return; // A newer restart took over while we were waiting.
     }
+    for (const [root, { bridge }] of bridges) {
+      if (!found.some((entry) => entry.realRoot === root)) {
+        bridge.dispose();
+        bridges.delete(root);
+      }
+    }
     await vscode.commands.executeCommand('setContext', 'wslWatcher.active', found.length > 0);
     if (current !== generation) {
       return;
@@ -146,12 +178,22 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     documents,
     sourceControl,
     view,
-    { dispose: () => (generation++, stop()) },
+    { dispose: () => (generation++, stop(), bridges.forEach(({ bridge }) => bridge.dispose())) },
     vscode.commands.registerCommand('wslWatcher.restart', restart),
     vscode.commands.registerCommand('wslWatcher.showLog', () => output.show()),
     vscode.commands.registerCommand('wslWatcher.refreshTree', () => view.refreshNow()),
     vscode.workspace.onDidChangeWorkspaceFolders(restart),
     vscode.workspace.onDidChangeConfiguration((event) => {
+      if (
+        event.affectsConfiguration('wslWatcher.notifyTools') &&
+        (vscode.workspace.workspaceFolders ?? []).some((folder) =>
+          vscode.workspace.getConfiguration('wslWatcher', folder.uri).get('notifyTools', false),
+        )
+      ) {
+        void vscode.window.showInformationMessage(
+          'WSL Watcher now notifies other tools. Restart any dev server or test watcher that is already running.',
+        );
+      }
       if (event.affectsConfiguration('wslWatcher') || event.affectsConfiguration('files.watcherExclude')) {
         void restart();
       }

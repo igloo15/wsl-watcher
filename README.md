@@ -44,7 +44,22 @@ The status bar shows **WSL Watcher** while running, or **File tree out of date**
 | `wslWatcher.exclude` | `{"**/node_modules/**": true}` | Extra glob patterns to ignore, on top of `files.watcherExclude`. |
 | `wslWatcher.pollingInterval` | `2000` | Minimum milliseconds between polling scans. |
 | `wslWatcher.refreshUnfocusedEditors` | `true` | Update files in a split without focus. |
+| `wslWatcher.notifyTools` | `false` | Let dev servers and test watchers in WSL see changes. See below. |
 | `wslWatcher.refreshPreviews` | `true` | Update Markdown previews. The file's text editor flashes briefly while this happens. |
+
+## Dev servers and test watchers
+
+Everything above updates VS Code only. Programs such as Vite, webpack, nodemon or a test watcher ask Linux to tell them about changes, and on Windows drives they hear nothing, even for edits made inside WSL. Turn on `wslWatcher.notifyTools` to fix that. The extension then:
+
+1. keeps a lightweight hold on every folder that is not excluded, so that Linux does not forget the watches set on it
+2. after a change, sets the file's owner to what it already is, which raises a Linux file event without altering the file
+
+Things to know:
+
+- **Restart tools that were already running** when you turned it on, or when the VS Code window reloaded.
+- It works only while VS Code is open on the folder.
+- Some changes are still missed. Edits made from WSL inside a newly created folder can go unnoticed until the tool restarts, nodemon can miss renames made in Windows, and `tsc --watch` can miss files added, deleted or renamed in Windows.
+- It does not help VS Code's own file watcher.
 
 ## Limitations
 
@@ -52,7 +67,7 @@ The status bar shows **WSL Watcher** while running, or **File tree out of date**
 - **Background tabs reload when you select them.** A file in a split without focus updates right away: a blank tab appears over it for an instant.
 - **Markdown previews flash when they update.** VS Code cannot reload a file behind a preview, so its text editor is opened for a fraction of a second.
 - **Unsaved files are never reloaded.** VS Code reports the conflict when you save.
-- **Other tools are not fixed.** This updates the VS Code window. Language servers, bundlers and test watchers that rely on Linux file events still will not see changes.
+- **Other tools are not fixed by default.** See [Dev servers and test watchers](#dev-servers-and-test-watchers).
 
 ## Development
 

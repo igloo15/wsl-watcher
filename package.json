@@ -2,7 +2,7 @@
   "name": "wsl-watcher",
   "displayName": "WSL Watcher",
   "description": "File watching for folders on Windows drives (/mnt/...) opened in VS Code on WSL2.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "igloo15",
   "icon": "images/icon.png",
   "license": "MIT",
@@ -117,6 +117,12 @@
           "default": true,
           "scope": "resource",
           "description": "Update files shown in a split that does not have focus. A blank tab appears there for an instant."
+        },
+        "wslWatcher.notifyTools": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "markdownDescription": "Let dev servers and test watchers running in WSL see file changes too. Restart tools that are already running after turning this on. See the README for limits."
         }
       }
     }
