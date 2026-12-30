@@ -4,6 +4,7 @@
   "description": "File watching for folders on Windows drives (/mnt/...) opened in VS Code on WSL2.",
   "version": "0.1.0",
   "publisher": "igloo15",
+  "icon": "images/icon.png",
   "license": "MIT",
   "repository": {
     "type": "git",

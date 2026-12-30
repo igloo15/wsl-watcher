@@ -6,3 +6,7 @@ out/test/**
 **/*.map
 tsconfig.json
 .gitignore
+site/**
+images/icon.svg
+testfolder/**
+test.txt

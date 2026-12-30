@@ -10,6 +10,8 @@ When files change it:
 
 Folders inside the Linux filesystem are left to VS Code.
 
+Documentation: <https://igloo15.github.io/wsl-watcher/>
+
 ## Install
 
 Download the `.vsix` from the [latest release](https://github.com/igloo15/wsl-watcher/releases/latest), then in a VS Code window connected to WSL run **Extensions: Install from VSIX...** from the Command Palette, or:
