@@ -1,0 +1,43 @@
+name: Release
+
+on:
+  push:
+    tags: ['**']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+      # A tag like v1.2.3 sets the extension version. Other tags keep the one in package.json.
+      - name: Set version from tag
+        run: |
+          if [[ "$GITHUB_REF_NAME" =~ ^v?([0-9]+\.[0-9]+\.[0-9]+) ]]; then
+            npm version "${BASH_REMATCH[1]}" --no-git-tag-version --allow-same-version
+          fi
+
+      - run: npm run package
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          if [[ "$GITHUB_REF_NAME" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+- ]]; then
+            flags+=(--prerelease)
+          fi
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" ./*.vsix --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" ./*.vsix --verify-tag --generate-notes "${flags[@]}"
+          fi

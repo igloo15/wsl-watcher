@@ -1,0 +1,123 @@
+{
+  "name": "wsl-watcher",
+  "displayName": "WSL Watcher",
+  "description": "File watching for folders on Windows drives (/mnt/...) opened in VS Code on WSL2.",
+  "version": "0.1.0",
+  "publisher": "igloo15",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/igloo15/wsl-watcher.git"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "wsl",
+    "file watcher",
+    "drvfs",
+    "polling"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/src/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "views": {
+      "explorer": [
+        {
+          "id": "wslWatcher.status",
+          "name": "WSL Watcher",
+          "when": "wslWatcher.active",
+          "visibility": "visible"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "wslWatcher.restart",
+        "title": "WSL Watcher: Restart"
+      },
+      {
+        "command": "wslWatcher.showLog",
+        "title": "WSL Watcher: Show Log"
+      }
+    ],
+    "configuration": {
+      "title": "WSL Watcher",
+      "properties": {
+        "wslWatcher.enabled": {
+          "type": "boolean",
+          "default": true,
+          "scope": "window",
+          "description": "Watch workspace folders that are on Windows drives."
+        },
+        "wslWatcher.mode": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "windows",
+            "polling"
+          ],
+          "enumDescriptions": [
+            "Use the Windows watcher, and poll if it cannot be started.",
+            "Only use the Windows watcher.",
+            "Only poll from Linux."
+          ],
+          "default": "auto",
+          "scope": "window",
+          "description": "How changes are detected."
+        },
+        "wslWatcher.exclude": {
+          "type": "object",
+          "default": {
+            "**/node_modules/**": true
+          },
+          "additionalProperties": {
+            "type": "boolean"
+          },
+          "scope": "resource",
+          "markdownDescription": "Glob patterns ignored by this extension, in addition to `#files.watcherExclude#`. Set a pattern to `false` to stop excluding it."
+        },
+        "wslWatcher.pollingInterval": {
+          "type": "number",
+          "default": 2000,
+          "minimum": 500,
+          "scope": "window",
+          "description": "Minimum milliseconds between full scans when polling. Large folders are scanned less often automatically."
+        },
+        "wslWatcher.refreshPreviews": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "Update Markdown previews by briefly opening the file's text editor. Turn off to avoid the flash; previews then update when you select the text editor."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "watch": "tsc -watch -p .",
+    "test": "npm run compile && node --test out/test/*.test.js",
+    "package": "vsce package --no-dependencies",
+    "vscode:prepublish": "npm run compile"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/vscode": "~1.90.0",
+    "@vscode/vsce": "^3.9.2",
+    "typescript": "^5.9.3"
+  }
+}
