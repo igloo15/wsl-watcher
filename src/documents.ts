@@ -3,24 +3,29 @@ import { basename } from 'path';
 import * as vscode from 'vscode';
 import { Log } from './types';
 
+/** An empty read-only document, used to hide an editor for an instant. */
+const BLANK = 'wslwatcher-blank';
+
 /**
  * Reloads open files from disk. A document with unsaved changes is never
  * touched. VS Code can only revert the active editor, so other files are
  * remembered and reloaded when they become active.
  *
- * A Markdown preview is not an editor, so a file shown only as a preview would
- * stay stale. For that case its text editor is opened for a moment, which makes
- * VS Code read the file again.
+ * Two cases are on screen but cannot be reverted, and are refreshed by making
+ * VS Code open the editor again, which reads the file:
+ * - a split without focus: a blank tab is shown over it for a moment;
+ * - a Markdown preview: the file's text editor is opened for a moment.
  */
 export class DocumentRefresher implements vscode.Disposable {
   private readonly stale = new Set<string>();
-  /** Contents last tried per preview, so a file that will not update cannot flash forever. */
+  /** Contents last tried per file, so one that will not update cannot flash forever. */
   private readonly attempted = new Map<string, string>();
   private queue: Promise<void> = Promise.resolve();
   private readonly subscriptions: vscode.Disposable[];
 
   constructor(private readonly log: Log) {
     this.subscriptions = [
+      vscode.workspace.registerTextDocumentContentProvider(BLANK, { provideTextDocumentContent: () => '' }),
       vscode.window.onDidChangeActiveTextEditor((editor) => {
         if (editor && this.stale.has(editor.document.uri.toString())) {
           this.check(editor.document);
@@ -44,10 +49,10 @@ export class DocumentRefresher implements vscode.Disposable {
     this.subscriptions.forEach((subscription) => subscription.dispose());
   }
 
-  /** A preview of a stale file may have just come to the front. */
+  /** A stale file, or its preview, may have just come into view. */
   private checkStale(): void {
     for (const document of vscode.workspace.textDocuments) {
-      if (this.stale.has(document.uri.toString()) && previewGroup(document)) {
+      if (this.stale.has(document.uri.toString()) && (previewGroup(document) || editorGroup(document))) {
         this.check(document);
       }
     }
@@ -73,16 +78,41 @@ export class DocumentRefresher implements vscode.Disposable {
     // Re-checked after the await: revert discards whatever is in the active editor.
     if (vscode.window.activeTextEditor?.document !== document || document.isDirty) {
       this.stale.add(key);
-      const group = previewGroup(document);
-      const enabled = vscode.workspace.getConfiguration('wslWatcher', document.uri).get('refreshPreviews', true);
-      if (group && enabled && !document.isDirty && this.attempted.get(key) !== text) {
+      const config = vscode.workspace.getConfiguration('wslWatcher', document.uri);
+      const split = config.get('refreshUnfocusedEditors', true) ? editorGroup(document) : undefined;
+      const preview = config.get('refreshPreviews', true) ? previewGroup(document) : undefined;
+      if ((split || preview) && !document.isDirty && this.attempted.get(key) !== text) {
         this.attempted.set(key, text);
-        await this.reloadBehindPreview(document, group);
+        if (split) {
+          await this.reloadUnfocused(document, split);
+        } else {
+          await this.reloadBehindPreview(document, preview!);
+        }
       }
       return;
     }
     this.stale.delete(key);
     await vscode.commands.executeCommand('workbench.action.files.revert');
+  }
+
+  /** Covers the editor with a blank tab and shows it again. Focus, cursor and scroll stay put. */
+  private async reloadUnfocused(document: vscode.TextDocument, group: vscode.TabGroup): Promise<void> {
+    const column = group.viewColumn;
+    const preview = group.activeTab!.isPreview;
+    const blank = vscode.Uri.from({ scheme: BLANK, path: 'Reloading' });
+    const version = document.version;
+    const show = (uri: vscode.Uri, keepPreview: boolean) =>
+      vscode.window.showTextDocument(uri, { viewColumn: column, preserveFocus: true, preview: keepPreview });
+    try {
+      await show(blank, false);
+      await show(document.uri, preview);
+      await changed(document, version);
+    } finally {
+      const tab = findTextTab(column, blank);
+      if (tab) {
+        await vscode.window.tabGroups.close(tab, true);
+      }
+    }
   }
 
   /**
@@ -91,12 +121,7 @@ export class DocumentRefresher implements vscode.Disposable {
    */
   private async reloadBehindPreview(document: vscode.TextDocument, group: vscode.TabGroup): Promise<void> {
     const column = group.viewColumn;
-    const textTab = () =>
-      vscode.window.tabGroups.all
-        .find((candidate) => candidate.viewColumn === column)
-        ?.tabs.find(
-          (tab) => tab.input instanceof vscode.TabInputText && tab.input.uri.toString() === document.uri.toString(),
-        );
+    const textTab = () => findTextTab(column, document.uri);
     const existing = textTab();
     if (existing?.isPinned) {
       return; // Closing and reopening would unpin it.
@@ -104,9 +129,7 @@ export class DocumentRefresher implements vscode.Disposable {
 
     const version = document.version;
     await vscode.window.showTextDocument(document, { viewColumn: column, preserveFocus: true, preview: false });
-    for (let waited = 0; document.version === version && waited < 1000; waited += 25) {
-      await new Promise((resolve) => setTimeout(resolve, 25));
-    }
+    await changed(document, version);
     const opened = textTab();
     if (!opened || document.isDirty) {
       return;
@@ -121,6 +144,27 @@ export class DocumentRefresher implements vscode.Disposable {
       });
     }
   }
+}
+
+/** Waits briefly for VS Code to replace the contents. */
+async function changed(document: vscode.TextDocument, version: number): Promise<void> {
+  for (let waited = 0; document.version === version && waited < 1000; waited += 25) {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+}
+
+function isTextTabFor(tab: vscode.Tab | undefined, uri: vscode.Uri): boolean {
+  return tab?.input instanceof vscode.TabInputText && tab.input.uri.toString() === uri.toString();
+}
+
+function findTextTab(column: vscode.ViewColumn, uri: vscode.Uri): vscode.Tab | undefined {
+  const group = vscode.window.tabGroups.all.find((candidate) => candidate.viewColumn === column);
+  return group?.tabs.find((tab) => isTextTabFor(tab, uri));
+}
+
+/** A group whose visible tab is the text editor of this document, if any. */
+function editorGroup(document: vscode.TextDocument): vscode.TabGroup | undefined {
+  return vscode.window.tabGroups.all.find((group) => isTextTabFor(group.activeTab, document.uri));
 }
 
 /** The group whose visible tab is a Markdown preview of this document, if any. */

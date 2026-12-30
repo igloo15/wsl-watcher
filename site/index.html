@@ -32,6 +32,8 @@ footer{margin-top:56px;color:var(--muted);font-size:.9rem}
 <p class="lead">VS Code on WSL2 does not notice file changes in <code>/mnt/c</code>, <code>/mnt/d</code> and other Windows drives. This extension does, so your projects can stay where they are.</p>
 <p><a class="button" href="https://github.com/igloo15/wsl-watcher/releases/latest">Download the latest release</a> <a href="https://github.com/igloo15/wsl-watcher">View source</a></p>
 
+<p><img src="https://raw.githubusercontent.com/igloo15/wsl-watcher/main/images/demo.gif" alt="Files created, edited and renamed from a terminal showing up in VS Code" style="max-width:100%;height:auto;border:1px solid var(--line);border-radius:6px"></p>
+
 <h2>What it updates</h2>
 <ul>
   <li>The Explorer, when files and folders are added, removed or renamed</li>
@@ -42,7 +44,7 @@ footer{margin-top:56px;color:var(--muted);font-size:.9rem}
 <p>It picks up edits made from Windows and from inside WSL, including those made by coding agents and terminal commands.</p>
 
 <h2>Install</h2>
-<p>Download the <code>.vsix</code> file from the latest release. In a VS Code terminal connected to WSL, run:</p>
+<p>In a VS Code window connected to WSL, search the Extensions view for <strong>WSL Watcher</strong> and select <strong>Install in WSL</strong>. To install by hand instead, download the <code>.vsix</code> file from the latest release and run:</p>
 <pre><code>code --install-extension wsl-watcher-&lt;version&gt;.vsix</code></pre>
 <p>Then run <strong>Developer: Reload Window</strong> from the Command Palette. A <strong>WSL Watcher</strong> section in the Explorer shows that it is running.</p>
 
@@ -63,14 +65,15 @@ footer{margin-top:56px;color:var(--muted);font-size:.9rem}
   <tr><td><code>wslWatcher.mode</code></td><td><code>auto</code></td><td><code>auto</code>, <code>windows</code> or <code>polling</code>.</td></tr>
   <tr><td><code>wslWatcher.exclude</code></td><td><code>node_modules</code> contents</td><td>Extra patterns to ignore, on top of <code>files.watcherExclude</code>.</td></tr>
   <tr><td><code>wslWatcher.pollingInterval</code></td><td><code>2000</code></td><td>Minimum milliseconds between polling scans.</td></tr>
+  <tr><td><code>wslWatcher.refreshUnfocusedEditors</code></td><td><code>true</code></td><td>Update files in a split without focus.</td></tr>
   <tr><td><code>wslWatcher.refreshPreviews</code></td><td><code>true</code></td><td>Update Markdown previews.</td></tr>
 </table>
 </div>
 
 <h2>Good to know</h2>
 <ul>
-  <li><strong>Keep the WSL Watcher section expanded.</strong> If you collapse it, the file tree stops refreshing. This is how the extension avoids pulling you away from Search or Source Control.</li>
-  <li>A file in a split without focus reloads when you click into it.</li>
+  <li><strong>Keep the WSL Watcher section expanded.</strong> If you collapse it, the file tree stops refreshing until you expand it or click the status bar item. This is how the extension avoids pulling you away from Search or Source Control.</li>
+  <li>A file in a split without focus updates by showing a blank tab over it for an instant.</li>
   <li>A Markdown preview flashes its source briefly when it updates.</li>
   <li>Files with unsaved changes are never reloaded.</li>
   <li>Language servers, dev servers and test watchers that rely on Linux file events are not fixed.</li>

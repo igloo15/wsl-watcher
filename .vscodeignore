@@ -10,3 +10,5 @@ site/**
 images/icon.svg
 testfolder/**
 test.txt
+images/demo.gif
+.npmrc

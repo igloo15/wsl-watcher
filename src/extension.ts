@@ -149,6 +149,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     { dispose: () => (generation++, stop()) },
     vscode.commands.registerCommand('wslWatcher.restart', restart),
     vscode.commands.registerCommand('wslWatcher.showLog', () => output.show()),
+    vscode.commands.registerCommand('wslWatcher.refreshTree', () => view.refreshNow()),
     vscode.workspace.onDidChangeWorkspaceFolders(restart),
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (event.affectsConfiguration('wslWatcher') || event.affectsConfiguration('files.watcherExclude')) {

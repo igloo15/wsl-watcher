@@ -6,20 +6,21 @@ on:
 
 permissions:
   contents: write
+  id-token: write # Marketplace Trusted Publishing
 
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm test
 
-      # A tag like v1.2.3 sets the extension version. Other tags keep the one in package.json.
+      # A tag like 1.2.3 sets the extension version. Other tags keep the one in package.json.
       - name: Set version from tag
         run: |
           if [[ "$GITHUB_REF_NAME" =~ ^v?([0-9]+\.[0-9]+\.[0-9]+) ]]; then
@@ -40,4 +41,15 @@ jobs:
             gh release upload "$GITHUB_REF_NAME" ./*.vsix --clobber
           else
             gh release create "$GITHUB_REF_NAME" ./*.vsix --verify-tag --generate-notes "${flags[@]}"
+          fi
+
+      # Last, so a Marketplace problem does not block the GitHub release.
+      # Only plain version tags: the Marketplace has no "-beta" style versions.
+      - name: Publish to the VS Code Marketplace
+        if: github.ref_type == 'tag'
+        run: |
+          if [[ "$GITHUB_REF_NAME" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            npx vsce publish --oidc --skip-duplicate --packagePath ./*.vsix
+          else
+            echo "$GITHUB_REF_NAME is not a plain version tag; skipping the Marketplace."
           fi
