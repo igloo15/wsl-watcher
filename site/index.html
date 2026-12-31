@@ -23,6 +23,7 @@ pre code{background:none;padding:0}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%}
 th,td{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px solid var(--line)}
+h3{font-size:1.05rem;margin:24px 0 8px}
 footer{margin-top:56px;color:var(--muted);font-size:.9rem}
 </style>
 </head>
@@ -30,7 +31,7 @@ footer{margin-top:56px;color:var(--muted);font-size:.9rem}
 <main>
 <h1>WSL Watcher</h1>
 <p class="lead">VS Code on WSL2 does not notice file changes in <code>/mnt/c</code>, <code>/mnt/d</code> and other Windows drives. This extension does, so your projects can stay where they are.</p>
-<p><a class="button" href="https://github.com/igloo15/wsl-watcher/releases/latest">Download the latest release</a> <a href="https://github.com/igloo15/wsl-watcher">View source</a></p>
+<p><a class="button" href="https://marketplace.visualstudio.com/items?itemName=igloo15.wsl-watcher">Get it from the VS Code Marketplace</a> <a href="https://github.com/igloo15/wsl-watcher/releases/latest">Latest release</a> &middot; <a href="https://github.com/igloo15/wsl-watcher">View source</a></p>
 
 <p><img src="https://raw.githubusercontent.com/igloo15/wsl-watcher/main/images/demo.gif" alt="Files created, edited and renamed from a terminal showing up in VS Code" style="max-width:100%;height:auto;border:1px solid var(--line);border-radius:6px"></p>
 
@@ -73,6 +74,38 @@ footer{margin-top:56px;color:var(--muted);font-size:.9rem}
   <tr><td><code>wslWatcher.refreshPreviews</code></td><td><code>true</code></td><td>Update Markdown previews.</td></tr>
 </table>
 </div>
+
+<h2>Performance</h2>
+<p>Measured on folders of small files (20 per folder) on the <code>C:</code> drive, using WSL2 (kernel 6.18) on Windows with an AMD Ryzen 9 5950X. Your numbers will depend on the machine, the disk and any antivirus. Changes were made from inside WSL, and the times do not include VS Code redrawing.</p>
+<h3>Windows events (default)</h3>
+<div class="scroll">
+<table>
+  <tr><th></th><th>1,000 files</th><th>5,000 files</th><th>20,000 files</th></tr>
+  <tr><td>Watcher startup</td><td>0.33 s</td><td>0.33 s</td><td>0.36 s</td></tr>
+  <tr><td>Time to detect a change (median)</td><td>3 ms</td><td>3 ms</td><td>3 ms</td></tr>
+</table>
+</div>
+<p>While idle, the PowerShell process used no measurable CPU over a minute, and about 66 MB of private memory (78 MB working set) at every size. 1,000 files created in about 3 s were all reported within 10 ms of the last write. The extension then waits for 150 ms of quiet (1 s at most), so that a burst causes one refresh.</p>
+<h3>Polling (fallback)</h3>
+<div class="scroll">
+<table>
+  <tr><th></th><th>1,000 files</th><th>5,000 files</th><th>20,000 files</th></tr>
+  <tr><td>One full scan</td><td>0.2 s</td><td>1.0 s</td><td>4.2 s</td></tr>
+  <tr><td>CPU while idle (share of one core)</td><td>7%</td><td>16%</td><td>17%</td></tr>
+  <tr><td>Time to detect a change in an open file (median)</td><td>0.4 s</td><td>0.5 s</td><td>0.7 s</td></tr>
+  <tr><td>Time to detect any other change (median)</td><td>1.8 s</td><td>4.7 s</td><td>20 s</td></tr>
+</table>
+</div>
+<p>Measured with the window focused; polling scans a fifth as often when unfocused. CPU is that of the Linux process only, not the work Windows does to answer it. Excluding large folders makes scans shorter.</p>
+<h3>notifyTools</h3>
+<div class="scroll">
+<table>
+  <tr><th></th><th>1,000 files</th><th>5,000 files</th><th>20,000 files</th></tr>
+  <tr><td>Folders held</td><td>54</td><td>264</td><td>1,051</td></tr>
+  <tr><td>Time to hold them at startup</td><td>0.03 s</td><td>0.13 s</td><td>0.51 s</td></tr>
+</table>
+</div>
+<p>Notifying tools about changed files took about 2 ms for 1 file, 40 ms for 100 and 0.4 to 0.5 s for 1,000. Idle CPU was negligible.</p>
 
 <h2>Good to know</h2>
 <ul>

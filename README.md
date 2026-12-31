@@ -1,5 +1,10 @@
 # WSL Watcher
 
+[![CI](https://github.com/igloo15/wsl-watcher/actions/workflows/ci.yml/badge.svg)](https://github.com/igloo15/wsl-watcher/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/igloo15/wsl-watcher)](https://github.com/igloo15/wsl-watcher/releases/latest)
+[![VS Marketplace](https://vsmarketplacebadges.dev/version-short/igloo15.wsl-watcher.svg)](https://marketplace.visualstudio.com/items?itemName=igloo15.wsl-watcher)
+[![License: MIT](https://img.shields.io/github/license/igloo15/wsl-watcher)](LICENSE)
+
 A VS Code extension for working on folders that live on Windows drives (`/mnt/c/...`, `/mnt/d/...`) from WSL2, where VS Code does not notice file changes.
 
 When files change it:
@@ -16,7 +21,7 @@ Documentation: <https://igloo15.github.io/wsl-watcher/>
 
 ## Install
 
-Open the Extensions view in a VS Code window connected to WSL, search for **WSL Watcher** and select **Install in WSL**.
+Open the Extensions view in a VS Code window connected to WSL, search for **WSL Watcher** and select **Install in WSL**. You can also find it on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=igloo15.wsl-watcher).
 
 To install by hand instead, download the `.vsix` from the [latest release](https://github.com/igloo15/wsl-watcher/releases/latest) and run:
 
@@ -68,6 +73,41 @@ Things to know:
 - **Markdown previews flash when they update.** VS Code cannot reload a file behind a preview, so its text editor is opened for a fraction of a second.
 - **Unsaved files are never reloaded.** VS Code reports the conflict when you save.
 - **Other tools are not fixed by default.** See [Dev servers and test watchers](#dev-servers-and-test-watchers).
+
+## Performance
+
+Measured on folders of 1,000, 5,000 and 20,000 small files (20 per folder) on the `C:` drive, using WSL2 (kernel 6.18) on Windows with an AMD Ryzen 9 5950X. Your numbers will depend on the machine, the disk and any antivirus. Changes were made from inside WSL, and the times do not include VS Code redrawing.
+
+### Windows events (default)
+
+| | 1,000 files | 5,000 files | 20,000 files |
+| --- | --- | --- | --- |
+| Watcher startup | 0.33 s | 0.33 s | 0.36 s |
+| Time to detect a change (median) | 3 ms | 3 ms | 3 ms |
+
+- **Idle:** no measurable CPU in the PowerShell process over a minute. It uses about 66 MB of private memory (about 78 MB working set) at every size.
+- **Bursts:** 1,000 files created in about 3 s were all reported, within 10 ms of the last write.
+- The extension then waits for 150 ms of quiet (1 s at most) so that a burst causes one refresh.
+
+### Polling (fallback)
+
+| | 1,000 files | 5,000 files | 20,000 files |
+| --- | --- | --- | --- |
+| One full scan | 0.2 s | 1.0 s | 4.2 s |
+| CPU while idle (share of one core) | 7% | 16% | 17% |
+| Time to detect a change in an open file (median) | 0.4 s | 0.5 s | 0.7 s |
+| Time to detect any other change (median) | 1.8 s | 4.7 s | 20 s |
+
+Polling was measured with the window focused; it scans a fifth as often when unfocused. CPU is that of the Linux process only, not the work Windows does to answer it. Excluding large folders makes scans shorter.
+
+### `notifyTools`
+
+| | 1,000 files | 5,000 files | 20,000 files |
+| --- | --- | --- | --- |
+| Folders held | 54 | 264 | 1,051 |
+| Time to hold them at startup | 0.03 s | 0.13 s | 0.51 s |
+
+Notifying tools about changed files took about 2 ms for 1 file, 40 ms for 100 and 0.4 to 0.5 s for 1,000. Idle CPU was negligible.
 
 ## Development
 
